@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --kagoj-paper: #faf8f4;
+  --kagoj-paper-elevated: #ffffff;
+  --kagoj-paper-muted: #f3efe6;
+  --kagoj-border: #e5dfd3;
+  --kagoj-ink: #141a23;
+  --kagoj-ink-muted: #57534e;
+  --kagoj-teal: #0f766e;
+  --kagoj-vermilion: #c2410c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--kagoj-paper);
+  color: var(--kagoj-ink);
+}
+
+/* Subtle paper grain background utility */
+.paper-grid {
+  background-image:
+    linear-gradient(to right, rgba(20, 26, 35, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 26, 35, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Refined custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(20, 26, 35, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 26, 35, 0.28);
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 880" fill="none">
+  <rect width="680" height="880" fill="#F8F7F2"/>
+  <rect x="24" y="24" width="632" height="832" rx="8" stroke="#D6D3CD" stroke-width="1.5" fill="#FFFFFF"/>
+  <!-- Red margin line -->
+  <line x1="94" y1="24" x2="94" y2="856" stroke="#EF4444" stroke-width="1.2" opacity="0.45"/>
+  <!-- Horizontal notebook rules -->
+  <g stroke="#93C5FD" stroke-width="0.9" opacity="0.45">
+    <line x1="24" y1="120" x2="656" y2="120"/><line x1="24" y1="162" x2="656" y2="162"/>
+    <line x1="24" y1="204" x2="656" y2="204"/><line x1="24" y1="246" x2="656" y2="246"/>
+    <line x1="24" y1="288" x2="656" y2="288"/><line x1="24" y1="330" x2="656" y2="330"/>
+    <line x1="24" y1="372" x2="656" y2="372"/><line x1="24" y1="414" x2="656" y2="414"/>
+    <line x1="24" y1="456" x2="656" y2="456"/><line x1="24" y1="498" x2="656" y2="498"/>
+    <line x1="24" y1="540" x2="656" y2="540"/><line x1="24" y1="582" x2="656" y2="582"/>
+    <line x1="24" y1="624" x2="656" y2="624"/><line x1="24" y1="666" x2="656" y2="666"/>
+    <line x1="24" y1="708" x2="656" y2="708"/><line x1="24" y1="750" x2="656" y2="750"/>
+  </g>
+  <text x="114" y="88" font-family="Comic Sans MS, cursive" font-size="22" font-weight="700" font-style="italic" fill="#141A23">Field Audit &amp; Supply Note — Sylhet Depot</text>
+  <text x="114" y="114" font-family="Comic Sans MS, cursive" font-size="14" font-style="italic" fill="#0F766E">Date: 04 Dec 2026 · Inspector: Tanvir Ahmed (তানভীর আহমেদ)</text>
+
+  <text x="114" y="156" font-family="Comic Sans MS, cursive" font-size="17" font-style="italic" fill="#1E293B">1. Cold Storage Unit #2 temp checked: 4.2°C (Normal)</text>
+  <text x="114" y="198" font-family="Comic Sans MS, cursive" font-size="17" font-style="italic" fill="#1E293B">2. চা পাতা (Tea Leaf) Lot #SL-409: 48 crates verified</text>
+  <text x="114" y="240" font-family="Comic Sans MS, cursive" font-size="17" font-style="italic" fill="#1E293B">3. Generator fuel level low — order 120L diesel ASAP</text>
+  <text x="114" y="282" font-family="Comic Sans MS, cursive" font-size="17" font-style="italic" fill="#1E293B">4. Dispatch truck #DHK-MA-14-8821 arrives at 6:30 PM</text>
+
+  <text x="114" y="366" font-family="Comic Sans MS, cursive" font-size="18" font-weight="700" font-style="italic" fill="#C2410C">Action Items (জরুরি করণীয়):</text>
+  <text x="114" y="408" font-family="Comic Sans MS, cursive" font-size="16" font-style="italic" fill="#1E293B">[ ] Send signed challan to Head Office Finance</text>
+  <text x="114" y="450" font-family="Comic Sans MS, cursive" font-size="16" font-style="italic" fill="#1E293B">[ ] Replace humidity sensor in Bay B (Est. ৳8,500)</text>
+  <text x="114" y="492" font-family="Comic Sans MS, cursive" font-size="16" font-style="italic" fill="#1E293B">[x] Verify barcode scanner sync with ERP</text>
+
+  <text x="114" y="576" font-family="Comic Sans MS, cursive" font-size="16" font-style="italic" fill="#0F766E">Estimated Restock Budget: BDT 64,200</text>
+  <text x="114" y="618" font-family="Comic Sans MS, cursive" font-size="16" font-style="italic" fill="#475569">Contact: +880 1819-552310 · Ref: SYL-2026-Q4</text>
+</svg>

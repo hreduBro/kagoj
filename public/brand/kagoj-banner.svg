@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#FAF8F4"/>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E7E2D8" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#grid)" opacity="0.65"/>
+  <!-- Soft architectural accents -->
+  <circle cx="960" cy="180" r="240" fill="#0F766E" opacity="0.06"/>
+  <circle cx="200" cy="520" r="180" fill="#C2410C" opacity="0.05"/>
+  <!-- Left emblem -->
+  <g transform="translate(105, 195) scale(1.7)">
+    <path d="M30 22H78L98 42V88L78 106H30V22Z" fill="#141A23"/>
+    <path d="M78 22V42H98V88L78 106V88H98L52 106H30V58L58 84L78 42V22Z" fill="#0F766E" opacity="0.95"/>
+    <path d="M78 22L98 42H78V22Z" fill="#1E293B"/>
+    <path d="M98 88L78 106V88H98Z" fill="#14B8A6"/>
+    <path d="M64 41L79 68L72 86H56L49 68L64 41Z" fill="#FAF8F4"/>
+    <rect x="62.75" y="41" width="2.5" height="23" fill="#141A23"/>
+    <circle cx="64" cy="67" r="4.5" fill="#141A23"/>
+    <path d="M61.8 69.5L60.2 79H67.8L66.2 69.5H61.8Z" fill="#141A23"/>
+    <circle cx="64" cy="37" r="4.5" fill="#C2410C"/>
+  </g>
+  <!-- Typography -->
+  <text x="335" y="295" font-family="Georgia, serif" font-size="96" font-weight="700" fill="#141A23" letter-spacing="-2">Kagoj</text>
+  <text x="615" y="290" font-family="system-ui, sans-serif" font-size="52" font-weight="600" fill="#0F766E">কাগজ</text>
+  <text x="340" y="348" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="500" fill="#44403C">Multilingual Handwriting &amp; Document Intelligence</text>
+  <text x="340" y="384" font-family="system-ui, -apple-system, sans-serif" font-size="18" fill="#78716C">Prescriptions · Halkhata Ledgers · Batch API · AES-256-GCM Zero-Leak Vault</text>
+  <!-- Security pills -->
+  <rect x="340" y="422" width="185" height="38" rx="19" fill="#141A23"/>
+  <text x="364" y="446" font-family="monospace" font-size="13" font-weight="600" fill="#FAF8F4">AES-256-GCM E2EE</text>
+  <rect x="540" y="422" width="165" height="38" rx="19" fill="#0F766E"/>
+  <text x="564" y="446" font-family="monospace" font-size="13" font-weight="600" fill="#FAF8F4">BATCH &amp; REST API</text>
+  <rect x="720" y="422" width="175" height="38" rx="19" fill="#C2410C"/>
+  <text x="742" y="446" font-family="monospace" font-size="13" font-weight="600" fill="#FAF8F4">ANY SCRIPT / OCR</text>
+</svg>

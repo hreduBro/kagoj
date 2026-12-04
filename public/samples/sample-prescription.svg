@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 880" fill="none">
+  <rect width="680" height="880" fill="#FDFCF9"/>
+  <rect x="20" y="20" width="640" height="840" rx="6" stroke="#D6D3CD" stroke-width="1.5" fill="#FFFFFF"/>
+  <!-- Clinic header -->
+  <rect x="20" y="20" width="640" height="118" rx="6" fill="#0F766E" opacity="0.08"/>
+  <text x="48" y="64" font-family="Georgia, serif" font-size="24" font-weight="700" fill="#0F766E">Dr. Mahmudul Hasan, MBBS, FCPS (Medicine)</text>
+  <text x="48" y="89" font-family="system-ui, sans-serif" font-size="14" fill="#44403C">Senior Consultant, Internal Medicine · Square Medical Center, Dhaka</text>
+  <text x="48" y="112" font-family="system-ui, sans-serif" font-size="13" fill="#78716C">BMDC Reg: A-48291 · Phone: +880 1711-004829 · Chamber: 5 PM – 9 PM</text>
+  <line x1="20" y1="138" x2="660" y2="138" stroke="#0F766E" stroke-width="2"/>
+  <!-- Patient line -->
+  <text x="48" y="172" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1C1917">Patient:</text>
+  <text x="115" y="172" font-family="Comic Sans MS, cursive, serif" font-size="17" font-style="italic" fill="#1E3A8A">Rafiqul Islam (রফিকুল ইসলাম)</text>
+  <text x="415" y="172" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1C1917">Age/Sex:</text>
+  <text x="485" y="172" font-family="Comic Sans MS, cursive, serif" font-size="16" font-style="italic" fill="#1E3A8A">54Y / M</text>
+  <text x="48" y="202" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1C1917">Date:</text>
+  <text x="100" y="202" font-family="Comic Sans MS, cursive, serif" font-size="16" font-style="italic" fill="#1E3A8A">04 Dec 2026</text>
+  <text x="415" y="202" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1C1917">BP / Wt:</text>
+  <text x="485" y="202" font-family="Comic Sans MS, cursive, serif" font-size="16" font-style="italic" fill="#1E3A8A">145/90 · 74kg</text>
+  <line x1="40" y1="220" x2="640" y2="220" stroke="#E7E5E4" stroke-width="1.5"/>
+  <!-- Left clinical column -->
+  <line x1="230" y1="220" x2="230" y2="790" stroke="#E7E5E4" stroke-width="1.5"/>
+  <text x="48" y="255" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#44403C">C/C (Chief Complaints)</text>
+  <text x="48" y="285" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">• জ¦র ও কাশি - ৩ দিন</text>
+  <text x="48" y="310" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">• Dry cough &amp; mild fever</text>
+  <text x="48" y="335" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">• Mild chest tightness</text>
+  <text x="48" y="385" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#44403C">O/E &amp; Diagnosis</text>
+  <text x="48" y="415" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">Temp: 100.4°F</text>
+  <text x="48" y="440" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">SpO2: 98% RA</text>
+  <text x="48" y="468" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">Acute URTI + HTN</text>
+  <text x="48" y="530" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#44403C">Investigations</text>
+  <text x="48" y="558" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">1. CBC with ESR</text>
+  <text x="48" y="584" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">2. Fasting Lipid Profile</text>
+  <!-- Right Rx column -->
+  <text x="258" y="268" font-family="Georgia, serif" font-size="34" font-weight="700" font-style="italic" fill="#141A23">Rx</text>
+  <text x="262" y="318" font-family="Comic Sans MS, cursive, serif" font-size="18" font-style="italic" fill="#1E3A8A">1. Tab. Napa Extend 665mg</text>
+  <text x="285" y="344" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">১ + ০ + ১ (খাওয়ার পর) — ৫ দিন</text>
+  <text x="262" y="392" font-family="Comic Sans MS, cursive, serif" font-size="18" font-style="italic" fill="#1E3A8A">2. Tab. Azithrocin 500mg</text>
+  <text x="285" y="418" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">০ + ০ + ১ (রাতে খাবারের পর) — ৫ দিন</text>
+  <text x="262" y="466" font-family="Comic Sans MS, cursive, serif" font-size="18" font-style="italic" fill="#1E3A8A">3. Tab. Monas 10mg</text>
+  <text x="285" y="492" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">০ + ০ + ১ (রাতে) — ১৪ দিন</text>
+  <text x="262" y="540" font-family="Comic Sans MS, cursive, serif" font-size="18" font-style="italic" fill="#1E3A8A">4. Cap. Sergel 20mg</text>
+  <text x="285" y="566" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">১ + ০ + ১ (খাওয়ার ৩০ মিঃ আগে) — ১৪ দিন</text>
+  <text x="262" y="614" font-family="Comic Sans MS, cursive, serif" font-size="18" font-style="italic" fill="#1E3A8A">5. Tab. Bizoran 5/20mg (Continue)</text>
+  <text x="285" y="640" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">০ + ০ + ১ — চলবে</text>
+  <!-- Advice -->
+  <text x="262" y="704" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#44403C">উপদেশ (Advice):</text>
+  <text x="262" y="730" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">• কুসুম গরম পানি পান করবেন · ধূমপান সম্পূর্ণ নিষেধ</text>
+  <text x="262" y="756" font-family="Comic Sans MS, cursive, serif" font-size="15" font-style="italic" fill="#1E3A8A">• Follow-up after 7 days with CBC report</text>
+  <!-- Signature -->
+  <path d="M475 812 C495 790, 515 822, 538 800 C558 785, 572 818, 608 802" stroke="#1E3A8A" stroke-width="2.2" fill="none"/>
+  <text x="488" y="836" font-family="system-ui, sans-serif" font-size="12" fill="#78716C">Dr. Mahmudul Hasan</text>
+</svg>

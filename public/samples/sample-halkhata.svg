@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 880" fill="none">
+  <rect width="680" height="880" fill="#FBF5E6"/>
+  <rect x="20" y="20" width="640" height="840" rx="4" stroke="#B91C1C" stroke-width="2.5" fill="#FDF8EC"/>
+  <rect x="28" y="28" width="624" height="824" rx="2" stroke="#B91C1C" stroke-width="1" fill="none"/>
+  <!-- Traditional Red Halkhata Header -->
+  <text x="340" y="68" text-anchor="middle" font-family="Georgia, serif" font-size="26" font-weight="700" fill="#991B1B">শুভ হালখাতা · ১৪৩৩ বঙ্গাব্দ</text>
+  <text x="340" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#7F1D1D">মেসার্স পদ্মা ট্রেডার্স (M/s Padma Traders) — চকবাজার, ঢাকা</text>
+  <text x="340" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#991B1B">পাইকারি চাল, ডাল ও তেল বিক্রেতা · খাতা নং: HK-2026-04 · পাতা: ১৮</text>
+  <line x1="28" y1="138" x2="652" y2="138" stroke="#B91C1C" stroke-width="2"/>
+  <line x1="28" y1="143" x2="652" y2="143" stroke="#B91C1C" stroke-width="1"/>
+  <!-- Column Headers -->
+  <rect x="29" y="144" width="622" height="38" fill="#B91C1C" opacity="0.08"/>
+  <text x="50" y="168" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#7F1D1D">তারিখ</text>
+  <text x="145" y="168" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#7F1D1D">ক্রেতার নাম ও বিবরণ</text>
+  <text x="405" y="168" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#7F1D1D">মোট (৳)</text>
+  <text x="490" y="168" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#7F1D1D">জমা (৳)</text>
+  <text x="575" y="168" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#7F1D1D">বাকি (৳)</text>
+  <line x1="28" y1="182" x2="652" y2="182" stroke="#B91C1C" stroke-width="1.5"/>
+  <!-- Vertical Ledger Lines -->
+  <line x1="128" y1="143" x2="128" y2="760" stroke="#B91C1C" stroke-width="1" opacity="0.5"/>
+  <line x1="390" y1="143" x2="390" y2="760" stroke="#B91C1C" stroke-width="1" opacity="0.5"/>
+  <line x1="478" y1="143" x2="478" y2="760" stroke="#B91C1C" stroke-width="1" opacity="0.5"/>
+  <line x1="565" y1="143" x2="565" y2="760" stroke="#B91C1C" stroke-width="1" opacity="0.5"/>
+  <!-- Ruled Rows with Handwritten Ink Entries -->
+  <line x1="28" y1="248" x2="652" y2="248" stroke="#D97706" stroke-width="0.7" opacity="0.45"/>
+  <text x="42" y="220" font-family="Comic Sans MS, cursive" font-size="14" font-style="italic" fill="#1E293B">০১/১২/২৬</text>
+  <text x="142" y="214" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">করিম স্টোর (মিরপুর-১০)</text>
+  <text x="142" y="236" font-family="Comic Sans MS, cursive" font-size="13" font-style="italic" fill="#475569">মিনিকেট চাল ১০ বস্তা @ ৩,২০০</text>
+  <text x="402" y="222" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">৩২,০০০</text>
+  <text x="490" y="222" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#0F766E">২০,০০০</text>
+  <text x="578" y="222" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#B91C1C">১২,০০০</text>
+
+  <line x1="28" y1="322" x2="652" y2="322" stroke="#D97706" stroke-width="0.7" opacity="0.45"/>
+  <text x="42" y="294" font-family="Comic Sans MS, cursive" font-size="14" font-style="italic" fill="#1E293B">০২/১২/২৬</text>
+  <text x="142" y="288" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">রহমান ভ্যারাইটিজ (উত্তরা)</text>
+  <text x="142" y="310" font-family="Comic Sans MS, cursive" font-size="13" font-style="italic" fill="#475569">সয়াবিন তেল ৫ কার্টুন + মসুর ডাল ২ বস্তা</text>
+  <text x="402" y="296" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">২৮,৫০০</text>
+  <text x="490" y="296" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#0F766E">২৮,৫০০</text>
+  <text x="578" y="296" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#0F766E">০ (শোধ)</text>
+
+  <line x1="28" y1="396" x2="652" y2="396" stroke="#D97706" stroke-width="0.7" opacity="0.45"/>
+  <text x="42" y="368" font-family="Comic Sans MS, cursive" font-size="14" font-style="italic" fill="#1E293B">০৩/১২/২৬</text>
+  <text x="142" y="362" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">আল-মদিনা জেনারেল স্টোর</text>
+  <text x="142" y="384" font-family="Comic Sans MS, cursive" font-size="13" font-style="italic" fill="#475569">আটা ৮ বস্তা + চিনি ৩ বস্তা (পূর্বের বাকি ৫,০০০)</text>
+  <text x="402" y="370" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">৪১,২০০</text>
+  <text x="490" y="370" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#0F766E">২৫,০০০</text>
+  <text x="578" y="370" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#B91C1C">১৬,২০০</text>
+
+  <line x1="28" y1="470" x2="652" y2="470" stroke="#D97706" stroke-width="0.7" opacity="0.45"/>
+  <text x="42" y="442" font-family="Comic Sans MS, cursive" font-size="14" font-style="italic" fill="#1E293B">০৪/১২/২৬</text>
+  <text x="142" y="436" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">শাপলা সুপার শপ (ধানমন্ডি)</text>
+  <text x="142" y="458" font-family="Comic Sans MS, cursive" font-size="13" font-style="italic" fill="#475569">নাজিরশাইল চাল ৬ বস্তা @ ৩,৬০০</text>
+  <text x="402" y="444" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#1E293B">২১,৬০০</text>
+  <text x="490" y="444" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#0F766E">১৫,০০০</text>
+  <text x="578" y="444" font-family="Comic Sans MS, cursive" font-size="15" font-style="italic" fill="#B91C1C">৬,৬০০</text>
+
+  <!-- Summary Footer -->
+  <line x1="28" y1="712" x2="652" y2="712" stroke="#B91C1C" stroke-width="1.5"/>
+  <rect x="29" y="713" width="622" height="47" fill="#B91C1C" opacity="0.06"/>
+  <text x="142" y="743" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#7F1D1D">সর্বমোট হিসাব (Page Total):</text>
+  <text x="398" y="743" font-family="Comic Sans MS, cursive" font-size="16" font-weight="700" fill="#1E293B">১,২৩,৩০০</text>
+  <text x="488" y="743" font-family="Comic Sans MS, cursive" font-size="16" font-weight="700" fill="#0F766E">৮৮,৫০০</text>
+  <text x="575" y="743" font-family="Comic Sans MS, cursive" font-size="16" font-weight="700" fill="#B91C1C">৩৪,৮০০</text>
+  <line x1="28" y1="760" x2="652" y2="760" stroke="#B91C1C" stroke-width="2"/>
+  <text x="48" y="810" font-family="system-ui, sans-serif" font-size="13" fill="#7F1D1D">ক্যাশিয়ার স্বাক্ষর: মোঃ জহিরুল হক</text>
+  <text x="460" y="810" font-family="system-ui, sans-serif" font-size="13" fill="#7F1D1D">সিলমোহর: পদ্মা ট্রেডার্স</text>
+</svg>

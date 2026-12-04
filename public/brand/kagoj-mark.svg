@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#FAF8F4"/>
+  <!-- Folded archival paper sheet -->
+  <path d="M30 22H78L98 42V88L78 106H30V22Z" fill="#141A23"/>
+  <!-- Teal diagonal fold planes -->
+  <path d="M78 22V42H98V88L78 106V88H98L52 106H30V58L58 84L78 42V22Z" fill="#0F766E" opacity="0.95"/>
+  <path d="M78 22L98 42H78V22Z" fill="#1E293B"/>
+  <path d="M98 88L78 106V88H98Z" fill="#14B8A6"/>
+  <!-- Fountain pen nib in negative space -->
+  <path d="M64 41L79 68L72 86H56L49 68L64 41Z" fill="#FAF8F4"/>
+  <!-- Nib slit + vault keyhole -->
+  <rect x="62.75" y="41" width="2.5" height="23" fill="#141A23"/>
+  <circle cx="64" cy="67" r="4.5" fill="#141A23"/>
+  <path d="M61.8 69.5L60.2 79H67.8L66.2 69.5H61.8Z" fill="#141A23"/>
+  <!-- Vermilion Halkhata seal dot -->
+  <circle cx="64" cy="37" r="4.5" fill="#C2410C"/>
+</svg>
