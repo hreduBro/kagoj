@@ -1,4 +1,5 @@
 import {
+  getDocumentById,
   createBatchRecord,
   createDocumentRecord,
   getBatchById,
@@ -17,7 +18,13 @@ import {
   sha256Hex,
   writeEncryptedBlob,
 } from "../security/vault";
-import { putEncryptedFileToBlobs } from "../security/netlify-blobs";
+import {
+  isNetlifyBlobsAvailable,
+  persistAuditLogToBlobs,
+  persistBatchToBlobs,
+  persistDocumentToBlobs,
+  putEncryptedFileToBlobs,
+} from "../security/netlify-blobs";
 import type { BatchRecord, DocumentRecord, EncryptionMetadata } from "../types";
 
 export interface IngestFileInput {
@@ -120,8 +127,11 @@ export async function ingestAndExtractSingle(
     }
 
     const saved = saveDocumentExtraction(docId, extraction);
+    if (saved) {
+      await persistDocumentToBlobs(saved);
+    }
 
-    recordAuditLog({
+    const log = recordAuditLog({
       action: zeroRetention
         ? "document.extract_zero_retention"
         : "document.extract_encrypted",
@@ -139,13 +149,18 @@ export async function ingestAndExtractSingle(
         batchId: input.batchId ?? null,
       },
     });
+    await persistAuditLogToBlobs(log);
 
     return saved!;
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Document extraction failed.";
     updateDocumentStatus(docId, "failed", message);
-    recordAuditLog({
+    const failedDoc = getDocumentById(docId);
+    if (failedDoc) {
+      await persistDocumentToBlobs(failedDoc);
+    }
+    const log = recordAuditLog({
       action: "document.extract_failed",
       actor: input.actor,
       resourceType: "document",
@@ -153,6 +168,7 @@ export async function ingestAndExtractSingle(
       encryptionStatus: `AES-256-GCM (KEK:${vault.keyFingerprint})`,
       metadata: { fileName: input.fileName, error: message },
     });
+    await persistAuditLogToBlobs(log);
     throw err;
   }
 }
@@ -163,7 +179,7 @@ export interface BatchFileItem {
   buffer: Buffer;
 }
 
-export function enqueueBatchJob(input: {
+export async function enqueueBatchJob(input: {
   name: string;
   files: BatchFileItem[];
   zeroRetention: boolean;
@@ -172,11 +188,11 @@ export function enqueueBatchJob(input: {
   languageHint?: string | null;
   webhookUrl?: string | null;
   actor: string;
-}): BatchRecord {
+}): Promise<BatchRecord> {
   const batchId = newId("bat");
   const vault = getVaultStatus();
 
-  createBatchRecord({
+  const createdBatch = createBatchRecord({
     id: batchId,
     name: input.name,
     totalFiles: input.files.length,
@@ -186,62 +202,66 @@ export function enqueueBatchJob(input: {
     languageHint: input.languageHint,
     webhookUrl: input.webhookUrl,
   });
+  await persistBatchToBlobs(createdBatch);
 
   // Pre-create all document rows immediately so clients can poll per-file status
-  const workItems = input.files.map((file) => {
-    const docId = newId("doc");
-    let blobEnvelope = null;
-    let sealedCiphertext: Buffer | null = null;
-    let contentSha256 = sha256Hex(file.buffer);
+  const workItems = await Promise.all(
+    input.files.map(async (file) => {
+      const docId = newId("doc");
+      let blobEnvelope = null;
+      let sealedCiphertext: Buffer | null = null;
+      let contentSha256 = sha256Hex(file.buffer);
 
-    if (!input.zeroRetention) {
-      const sealed = writeEncryptedBlob(docId, file.buffer);
-      blobEnvelope = sealed.envelope;
-      sealedCiphertext = sealed.ciphertext;
-      contentSha256 = sealed.contentSha256;
-    }
+      if (!input.zeroRetention) {
+        const sealed = writeEncryptedBlob(docId, file.buffer);
+        blobEnvelope = sealed.envelope;
+        sealedCiphertext = sealed.ciphertext;
+        contentSha256 = sealed.contentSha256;
+      }
 
-    const encMeta: EncryptionMetadata = {
-      algorithm: "AES-256-GCM",
-      keyWrapping: "KEK-AES-256-GCM-ENVELOPE",
-      keyFingerprint: vault.keyFingerprint,
-      contentSha256,
-      encryptedAt: new Date().toISOString(),
-      zeroRetention: input.zeroRetention,
-      fileShredded: input.zeroRetention,
-      piiRedacted: input.piiRedacted,
-      clientSideEncrypted: false,
-    };
+      const encMeta: EncryptionMetadata = {
+        algorithm: "AES-256-GCM",
+        keyWrapping: "KEK-AES-256-GCM-ENVELOPE",
+        keyFingerprint: vault.keyFingerprint,
+        contentSha256,
+        encryptedAt: new Date().toISOString(),
+        zeroRetention: input.zeroRetention,
+        fileShredded: input.zeroRetention,
+        piiRedacted: input.piiRedacted,
+        clientSideEncrypted: false,
+      };
 
-    if (!input.zeroRetention && sealedCiphertext && blobEnvelope) {
-      void putEncryptedFileToBlobs(docId, sealedCiphertext, {
-        envelope: blobEnvelope,
-        mimeType: file.mimeType,
+      if (!input.zeroRetention && sealedCiphertext && blobEnvelope) {
+        await putEncryptedFileToBlobs(docId, sealedCiphertext, {
+          envelope: blobEnvelope,
+          mimeType: file.mimeType,
+          fileName: file.fileName,
+          encryption: encMeta,
+        });
+      }
+
+      const createdDoc = createDocumentRecord({
+        id: docId,
+        batchId,
         fileName: file.fileName,
+        mimeType: file.mimeType,
+        fileSize: file.buffer.length,
+        status: "queued",
+        blobEnvelope,
         encryption: encMeta,
       });
-    }
+      await persistDocumentToBlobs(createdDoc);
 
-    createDocumentRecord({
-      id: docId,
-      batchId,
-      fileName: file.fileName,
-      mimeType: file.mimeType,
-      fileSize: file.buffer.length,
-      status: "queued",
-      blobEnvelope,
-      encryption: encMeta,
-    });
+      return {
+        docId,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        buffer: file.buffer,
+      };
+    })
+  );
 
-    return {
-      docId,
-      fileName: file.fileName,
-      mimeType: file.mimeType,
-      buffer: file.buffer,
-    };
-  });
-
-  recordAuditLog({
+  const createdLog = recordAuditLog({
     action: "batch.created",
     actor: input.actor,
     resourceType: "batch",
@@ -255,14 +275,14 @@ export function enqueueBatchJob(input: {
       piiRedacted: input.piiRedacted,
     },
   });
+  await persistAuditLogToBlobs(createdLog);
 
-  // Run async worker pool without blocking HTTP response
   const concurrency = Math.max(
     1,
     Math.min(6, Number(process.env.KAGOJ_BATCH_CONCURRENCY || 3))
   );
 
-  void runBatchWorkerPool({
+  const poolPromise = runBatchWorkerPool({
     batchId,
     workItems,
     concurrency,
@@ -272,6 +292,13 @@ export function enqueueBatchJob(input: {
     webhookUrl: input.webhookUrl,
     actor: input.actor,
   });
+
+  // On serverless (Netlify), await completion before the Lambda container freezes
+  if (isNetlifyBlobsAvailable()) {
+    await poolPromise;
+  } else {
+    void poolPromise;
+  }
 
   return getBatchById(batchId, true)!;
 }
@@ -313,13 +340,23 @@ async function runBatchWorkerPool(params: {
           extraction = applyPiiRedaction(extraction);
         }
 
-        saveDocumentExtraction(item.docId, extraction);
+        const savedDoc = saveDocumentExtraction(item.docId, extraction);
+        if (savedDoc) {
+          await persistDocumentToBlobs(savedDoc);
+        }
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Batch item extraction failed.";
         updateDocumentStatus(item.docId, "failed", msg);
+        const failedDoc = getDocumentById(item.docId);
+        if (failedDoc) {
+          await persistDocumentToBlobs(failedDoc);
+        }
       } finally {
-        recomputeBatchProgress(params.batchId);
+        const updatedBatch = recomputeBatchProgress(params.batchId);
+        if (updatedBatch) {
+          await persistBatchToBlobs(updatedBatch);
+        }
       }
     }
   }
@@ -331,7 +368,10 @@ async function runBatchWorkerPool(params: {
   await Promise.all(workers);
 
   const finalBatch = recomputeBatchProgress(params.batchId);
-  recordAuditLog({
+  if (finalBatch) {
+    await persistBatchToBlobs(finalBatch);
+  }
+  const completedLog = recordAuditLog({
     action: "batch.completed",
     actor: params.actor,
     resourceType: "batch",
@@ -343,6 +383,7 @@ async function runBatchWorkerPool(params: {
       failedFiles: finalBatch?.failedFiles,
     },
   });
+  await persistAuditLogToBlobs(completedLog);
 
   if (params.webhookUrl && finalBatch) {
     try {
@@ -363,10 +404,10 @@ async function runBatchWorkerPool(params: {
   }
 }
 
-export function retryFailedBatchItems(
+export async function retryFailedBatchItems(
   batchId: string,
   actor: string
-): BatchRecord | null {
+): Promise<BatchRecord | null> {
   const batch = getBatchById(batchId, true);
   if (!batch || !batch.documents) return null;
 

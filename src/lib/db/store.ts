@@ -555,22 +555,34 @@ export function recordAuditLog(input: {
   resourceId?: string | null;
   encryptionStatus: string;
   metadata?: Record<string, unknown>;
-}): void {
+}): AuditLogRecord {
   const db = getDb();
+  const id = newId("aud");
+  const createdAt = new Date().toISOString();
   db.prepare(
     `INSERT INTO audit_logs (
       id, action, actor, resource_type, resource_id, encryption_status, metadata, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
-    newId("aud"),
+    id,
     input.action,
     input.actor,
     input.resourceType,
     input.resourceId ?? null,
     input.encryptionStatus,
     JSON.stringify(input.metadata ?? {}),
-    new Date().toISOString()
+    createdAt
   );
+  return {
+    id,
+    action: input.action,
+    actor: input.actor,
+    resourceType: input.resourceType,
+    resourceId: input.resourceId ?? null,
+    encryptionStatus: input.encryptionStatus,
+    metadata: input.metadata ?? {},
+    createdAt,
+  };
 }
 
 export function listAuditLogs(limit = 60): AuditLogRecord[] {

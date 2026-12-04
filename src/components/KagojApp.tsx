@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Code2,
@@ -99,6 +100,10 @@ const SAMPLE_CARDS = [
 
 export function KagojApp() {
   const [view, setView] = useState<NavView>("extract");
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [returnSource, setReturnSource] = useState<"batch" | "vault" | null>(
+    null
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -106,6 +111,88 @@ export function KagojApp() {
   const [localPreviewUrls, setLocalPreviewUrls] = useState<
     Record<string, string>
   >({});
+
+  // Sync navigation state to URL query params so refresh & browser Back/Forward work
+  const navigateTo = useCallback(
+    (
+      next: {
+        view: NavView;
+        docId?: string | null;
+        batchId?: string | null;
+        from?: "batch" | "vault" | null;
+      },
+      replace = false
+    ) => {
+      setView(next.view);
+      setSelectedBatchId(next.batchId ?? null);
+      setReturnSource(next.from ?? null);
+      if (next.docId === null) {
+        setActiveDoc(null);
+      }
+
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams();
+        if (next.view !== "extract" || next.docId || next.batchId) {
+          params.set("view", next.view);
+        }
+        if (next.docId) params.set("doc", next.docId);
+        if (next.batchId) params.set("batch", next.batchId);
+        if (next.from) params.set("from", next.from);
+        const query = params.toString();
+        const url = query ? `/?${query}` : "/";
+        const method = replace ? "replaceState" : "pushState";
+        window.history[method]({}, "", url);
+      }
+    },
+    []
+  );
+
+  // Restore view, selected batch, and active document from URL on mount & browser Back/Forward
+  useEffect(() => {
+    const syncFromUrl = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const rawView = params.get("view") as NavView | null;
+      const validViews: NavView[] = [
+        "extract",
+        "vault",
+        "batch",
+        "api",
+        "security",
+      ];
+      const nextView: NavView =
+        rawView && validViews.includes(rawView) ? rawView : "extract";
+      const docId = params.get("doc");
+      const batchId = params.get("batch");
+      const from = params.get("from") as "batch" | "vault" | null;
+
+      setView(nextView);
+      setSelectedBatchId(batchId);
+      setReturnSource(from === "batch" || from === "vault" ? from : null);
+
+      if (docId) {
+        try {
+          const res = await fetch(`/api/v1/documents/${docId}`);
+          if (res.ok) {
+            const data = (await res.json()) as { document?: DocumentRecord };
+            if (data.document) {
+              setActiveDoc(data.document);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      } else if (nextView !== "extract") {
+        setActiveDoc(null);
+      }
+    };
+
+    void syncFromUrl();
+    const onPopState = () => {
+      void syncFromUrl();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // Upload options
   const [docTypeHint, setDocTypeHint] = useState("auto");
@@ -317,6 +404,10 @@ export function KagojApp() {
           }));
         }
         setActiveDoc(finData.document);
+        navigateTo(
+          { view: "extract", docId: finData.document.id, batchId: null, from: null },
+          true
+        );
         refreshAll();
         return;
       }
@@ -381,6 +472,10 @@ export function KagojApp() {
         }));
       }
       setActiveDoc(data.document);
+      navigateTo(
+        { view: "extract", docId: data.document.id, batchId: null, from: null },
+        true
+      );
       refreshAll();
     } catch (err) {
       setUploadError(
@@ -459,7 +554,12 @@ export function KagojApp() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setView(item.id)}
+                onClick={() =>
+                  navigateTo({
+                    view: item.id,
+                    batchId: item.id === "batch" ? selectedBatchId : null,
+                  })
+                }
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                   active
                     ? "bg-[#141A23] text-[#FAF8F4] shadow-xs"
@@ -537,7 +637,10 @@ export function KagojApp() {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setView(item.id);
+                        navigateTo({
+                          view: item.id,
+                          batchId: item.id === "batch" ? selectedBatchId : null,
+                        });
                         setMobileMenuOpen(false);
                       }}
                       className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold ${
@@ -710,7 +813,7 @@ export function KagojApp() {
                         <span
                           onClick={(e) => {
                             e.preventDefault();
-                            setView("batch");
+                            navigateTo({ view: "batch", batchId: selectedBatchId });
                           }}
                           className="text-[#0F766E] font-semibold underline"
                         >
@@ -819,19 +922,46 @@ export function KagojApp() {
 
               {/* Active Split-Pane Previewer */}
               {activeDoc && (
-                <DocumentPreviewer
-                  document={activeDoc}
-                  localPreviewUrl={localPreviewUrls[activeDoc.id]}
-                  vaultPassphrase={vaultPassphrase}
-                  onUpdated={(updated) => {
-                    setActiveDoc(updated);
-                    refreshAll();
-                  }}
-                  onDeleted={(id) => {
-                    if (activeDoc.id === id) setActiveDoc(null);
-                    refreshAll();
-                  }}
-                />
+                <div className="space-y-3">
+                  {(returnSource === "batch" || activeDoc.batchId) && (
+                    <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white border border-[#E5DFD3] shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigateTo({
+                            view: "batch",
+                            batchId: activeDoc.batchId || selectedBatchId,
+                            docId: null,
+                            from: null,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E] hover:text-[#141A23] transition cursor-pointer"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        Back to Batch Preview
+                      </button>
+                      <span className="text-[11px] font-mono text-[#78716C]">
+                        Batch: {activeDoc.batchId || selectedBatchId}
+                      </span>
+                    </div>
+                  )}
+                  <DocumentPreviewer
+                    document={activeDoc}
+                    localPreviewUrl={localPreviewUrls[activeDoc.id]}
+                    vaultPassphrase={vaultPassphrase}
+                    onUpdated={(updated) => {
+                      setActiveDoc(updated);
+                      refreshAll();
+                    }}
+                    onDeleted={(id) => {
+                      if (activeDoc.id === id) {
+                        setActiveDoc(null);
+                        navigateTo({ view: "extract", docId: null }, true);
+                      }
+                      refreshAll();
+                    }}
+                  />
+                </div>
               )}
             </>
           )}
@@ -878,7 +1008,13 @@ export function KagojApp() {
                         <button
                           key={doc.id}
                           type="button"
-                          onClick={() => setActiveDoc(doc)}
+                          onClick={() => {
+                            setActiveDoc(doc);
+                            navigateTo(
+                              { view: "vault", docId: doc.id, from: "vault" },
+                              false
+                            );
+                          }}
                           className={`text-left p-4 rounded-xl border transition cursor-pointer ${
                             selected
                               ? "border-[#0F766E] bg-[#0F766E]/5 shadow-xs"
@@ -934,9 +1070,18 @@ export function KagojApp() {
 
           {view === "batch" && (
             <BatchCenter
-              onOpenDocument={(doc) => {
+              selectedBatchId={selectedBatchId}
+              onSelectBatch={(batchId) =>
+                navigateTo({ view: "batch", batchId })
+              }
+              onOpenDocument={(doc, batchId) => {
                 setActiveDoc(doc);
-                setView("extract");
+                navigateTo({
+                  view: "extract",
+                  docId: doc.id,
+                  batchId: batchId || doc.batchId || selectedBatchId,
+                  from: "batch",
+                });
               }}
               onRefreshGlobal={refreshAll}
             />

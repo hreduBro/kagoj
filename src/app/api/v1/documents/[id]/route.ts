@@ -6,7 +6,13 @@ import {
   saveDocumentExtraction,
 } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
-import { deleteEncryptedFileFromBlobs } from "@/lib/security/netlify-blobs";
+import {
+  deleteEncryptedFileFromBlobs,
+  getDocumentFromBlobs,
+  isNetlifyBlobsAvailable,
+  persistAuditLogToBlobs,
+  persistDocumentToBlobs,
+} from "@/lib/security/netlify-blobs";
 import type { ExtractionResult } from "@/lib/types";
 
 export async function GET(
@@ -19,7 +25,12 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const document = getDocumentById(id);
+  let document = isNetlifyBlobsAvailable()
+    ? await getDocumentFromBlobs(id)
+    : getDocumentById(id);
+  if (!document) {
+    document = getDocumentById(id);
+  }
   if (!document) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
@@ -37,7 +48,12 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const existing = getDocumentById(id);
+  let existing = isNetlifyBlobsAvailable()
+    ? await getDocumentFromBlobs(id)
+    : getDocumentById(id);
+  if (!existing) {
+    existing = getDocumentById(id);
+  }
   if (!existing || !existing.extraction) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
@@ -52,11 +68,20 @@ export async function PATCH(
     ...(body.extraction || {}),
   };
 
-  const updated = saveDocumentExtraction(id, merged, {
+  const localUpdated = saveDocumentExtraction(id, merged, {
     verified: body.verified ?? true,
   });
 
-  recordAuditLog({
+  const updated = localUpdated ?? {
+    ...existing,
+    extraction: merged,
+    verified: body.verified ?? true,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await persistDocumentToBlobs(updated);
+
+  const log = recordAuditLog({
     action: "document.verified_update",
     actor: auth.actor,
     resourceType: "document",
@@ -64,6 +89,7 @@ export async function PATCH(
     encryptionStatus: `AES-256-GCM (KEK:${existing.encryption.keyFingerprint})`,
     metadata: { verified: body.verified ?? true },
   });
+  await persistAuditLogToBlobs(log);
 
   return NextResponse.json({ document: updated });
 }
@@ -78,13 +104,16 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  const existedInBlobs = isNetlifyBlobsAvailable()
+    ? Boolean(await getDocumentFromBlobs(id))
+    : false;
   await deleteEncryptedFileFromBlobs(id);
-  const deleted = deleteDocumentRecord(id);
-  if (!deleted) {
+  const deletedLocal = deleteDocumentRecord(id);
+  if (!deletedLocal && !existedInBlobs) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
 
-  recordAuditLog({
+  const log = recordAuditLog({
     action: "document.cryptographic_shred",
     actor: auth.actor,
     resourceType: "document",
@@ -92,6 +121,7 @@ export async function DELETE(
     encryptionStatus: "OVERWRITTEN_AND_UNLINKED",
     metadata: {},
   });
+  await persistAuditLogToBlobs(log);
 
   return NextResponse.json({ deleted: true, id });
 }

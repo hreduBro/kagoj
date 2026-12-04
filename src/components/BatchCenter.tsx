@@ -30,11 +30,15 @@ import {
 } from "@/lib/client-media";
 
 interface BatchCenterProps {
-  onOpenDocument: (doc: DocumentRecord) => void;
+  selectedBatchId?: string | null;
+  onSelectBatch?: (batchId: string | null) => void;
+  onOpenDocument: (doc: DocumentRecord, batchId?: string | null) => void;
   onRefreshGlobal: () => void;
 }
 
 export function BatchCenter({
+  selectedBatchId,
+  onSelectBatch,
   onOpenDocument,
   onRefreshGlobal,
 }: BatchCenterProps) {
@@ -69,6 +73,15 @@ export function BatchCenter({
   useEffect(() => {
     void fetchBatches();
   }, [fetchBatches]);
+
+  // Sync selected batch from URL / parent route (supports refresh and browser Back/Forward)
+  useEffect(() => {
+    if (selectedBatchId) {
+      void fetchBatchDetail(selectedBatchId);
+    } else if (selectedBatchId === null) {
+      setSelectedBatch(null);
+    }
+  }, [selectedBatchId, fetchBatchDetail]);
 
   // Poll active processing batches every 1.2s
   useEffect(() => {
@@ -175,6 +188,7 @@ export function BatchCenter({
       setQueuedFiles([]);
       setBatchName("");
       setSelectedBatch(data.batch);
+      onSelectBatch?.(data.batch.id);
       await fetchBatches();
       onRefreshGlobal();
     } catch (err) {
@@ -396,7 +410,10 @@ export function BatchCenter({
                   <button
                     key={b.id}
                     type="button"
-                    onClick={() => void fetchBatchDetail(b.id)}
+                    onClick={() => {
+                      onSelectBatch?.(b.id);
+                      void fetchBatchDetail(b.id);
+                    }}
                     className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer ${
                       active
                         ? "border-[#0F766E] bg-[#0F766E]/5"
@@ -513,7 +530,7 @@ export function BatchCenter({
                     {doc.status === "completed" && (
                       <button
                         type="button"
-                        onClick={() => onOpenDocument(doc)}
+                        onClick={() => onOpenDocument(doc, selectedBatch.id)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5DFD3] hover:border-[#0F766E] text-[#141A23] cursor-pointer shrink-0"
                       >
                         <Eye className="w-3.5 h-3.5 text-[#0F766E]" />

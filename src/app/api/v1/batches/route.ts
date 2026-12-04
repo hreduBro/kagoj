@@ -6,7 +6,11 @@ import {
 } from "@/lib/batch/processor";
 import { listBatches } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
-import { reassembleUploadChunks } from "@/lib/security/netlify-blobs";
+import {
+  isNetlifyBlobsAvailable,
+  listBatchesFromBlobs,
+  reassembleUploadChunks,
+} from "@/lib/security/netlify-blobs";
 
 export async function GET(request: NextRequest) {
   const auth = authenticateRequest(request);
@@ -14,7 +18,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  const batches = listBatches(50);
+  const batches = isNetlifyBlobsAvailable()
+    ? await listBatchesFromBlobs(50)
+    : listBatches(50);
   return NextResponse.json({ batches, count: batches.length });
 }
 
@@ -131,7 +137,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const batch = enqueueBatchJob({
+    const batch = await enqueueBatchJob({
       name,
       files,
       zeroRetention,
@@ -142,7 +148,7 @@ export async function POST(request: NextRequest) {
       actor: auth.actor,
     });
 
-    return NextResponse.json({ batch }, { status: 202 });
+    return NextResponse.json({ batch }, { status: 201 });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to start batch job.";

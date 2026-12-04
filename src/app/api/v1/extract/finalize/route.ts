@@ -7,6 +7,8 @@ import {
 } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
 import {
+  persistAuditLogToBlobs,
+  persistDocumentToBlobs,
   putEncryptedFileToBlobs,
   reassembleUploadChunks,
 } from "@/lib/security/netlify-blobs";
@@ -111,8 +113,11 @@ export async function POST(request: NextRequest) {
       : body.extraction;
 
     const saved = saveDocumentExtraction(docId, finalExtraction);
+    if (saved) {
+      await persistDocumentToBlobs(saved);
+    }
 
-    recordAuditLog({
+    const log = recordAuditLog({
       action: zeroRetention
         ? "document.extract_zero_retention"
         : "document.extract_encrypted",
@@ -130,6 +135,7 @@ export async function POST(request: NextRequest) {
         mode: "page_by_page_pdf",
       },
     });
+    await persistAuditLogToBlobs(log);
 
     return NextResponse.json({ document: saved }, { status: 201 });
   } catch (err) {

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listDocuments } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
+import {
+  isNetlifyBlobsAvailable,
+  listDocumentsFromBlobs,
+} from "@/lib/security/netlify-blobs";
 
 export async function GET(request: NextRequest) {
   const auth = authenticateRequest(request);
@@ -9,12 +13,16 @@ export async function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const documents = listDocuments({
+  const opts = {
     limit: Number(searchParams.get("limit") || 100),
     batchId: searchParams.get("batchId") || undefined,
     documentType: searchParams.get("documentType") || undefined,
     search: searchParams.get("search") || undefined,
-  });
+  };
+
+  const documents = isNetlifyBlobsAvailable()
+    ? await listDocumentsFromBlobs(opts)
+    : listDocuments(opts);
 
   return NextResponse.json({ documents, count: documents.length });
 }

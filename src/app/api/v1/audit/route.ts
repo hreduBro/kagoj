@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listAuditLogs } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
+import {
+  isNetlifyBlobsAvailable,
+  listAuditLogsFromBlobs,
+} from "@/lib/security/netlify-blobs";
 
 export async function GET(request: NextRequest) {
   const auth = authenticateRequest(request);
@@ -10,5 +14,9 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const limit = Math.min(Number(searchParams.get("limit") || 60), 200);
-  return NextResponse.json({ logs: listAuditLogs(limit) });
+  const logs = isNetlifyBlobsAvailable()
+    ? await listAuditLogsFromBlobs(limit)
+    : listAuditLogs(limit);
+
+  return NextResponse.json({ logs });
 }

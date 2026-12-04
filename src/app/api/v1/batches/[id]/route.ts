@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { retryFailedBatchItems } from "@/lib/batch/processor";
 import { getBatchById } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
+import {
+  getBatchFromBlobs,
+  isNetlifyBlobsAvailable,
+} from "@/lib/security/netlify-blobs";
 
 export async function GET(
   request: NextRequest,
@@ -13,7 +17,12 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const batch = getBatchById(id, true);
+  let batch = isNetlifyBlobsAvailable()
+    ? await getBatchFromBlobs(id, true)
+    : getBatchById(id, true);
+  if (!batch) {
+    batch = getBatchById(id, true);
+  }
   if (!batch) {
     return NextResponse.json({ error: "Batch not found." }, { status: 404 });
   }
@@ -31,7 +40,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const batch = retryFailedBatchItems(id, auth.actor);
+  const batch = await retryFailedBatchItems(id, auth.actor);
   if (!batch) {
     return NextResponse.json({ error: "Batch not found." }, { status: 404 });
   }
