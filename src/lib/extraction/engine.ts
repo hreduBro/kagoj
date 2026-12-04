@@ -13,6 +13,7 @@ export interface ExtractionInput {
   documentTypeHint?: string | null;
   languageHint?: string | null;
   forceDemo?: boolean;
+  onChunk?: (charsReceived: number) => void;
 }
 
 export function getActiveExtractionProvider(): {
@@ -113,30 +114,62 @@ async function runGeminiExtraction(
         },
       ];
 
-  let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+  let fullText = "";
   let usedModel = candidateModels[0];
   let lastError: unknown = null;
+  let succeeded = false;
 
   for (const candidate of candidateModels) {
     try {
       usedModel = candidate;
-      response = await ai.models.generateContent({
-        model: candidate,
-        contents: [{ role: "user", parts }],
-        config: {
-          systemInstruction: EXTRACTION_SYSTEM_PROMPT,
-          responseMimeType: "application/json",
-          temperature: 0.1,
-          maxOutputTokens: 32768,
-        },
-      });
+      fullText = "";
+
+      const baseConfig = {
+        systemInstruction: EXTRACTION_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        temperature: 0.1,
+        maxOutputTokens: 16384,
+      };
+
+      const callStream = async (withThinkingBudgetZero: boolean) => {
+        const stream = await ai.models.generateContentStream({
+          model: candidate,
+          contents: [{ role: "user", parts }],
+          config: withThinkingBudgetZero
+            ? { ...baseConfig, thinkingConfig: { thinkingBudget: 0 } }
+            : baseConfig,
+        });
+        let acc = "";
+        for await (const chunk of stream) {
+          const piece = chunk.text || "";
+          if (piece) {
+            acc += piece;
+            input.onChunk?.(acc.length);
+          }
+        }
+        return acc;
+      };
+
+      try {
+        fullText = await callStream(true);
+      } catch (thinkingErr) {
+        // Fallback without thinkingConfig if a specific model rejects thinkingBudget
+        const msg = thinkingErr instanceof Error ? thinkingErr.message : "";
+        if (/thinking/i.test(msg)) {
+          fullText = await callStream(false);
+        } else {
+          throw thinkingErr;
+        }
+      }
+
+      succeeded = true;
       break;
     } catch (err) {
       lastError = err;
     }
   }
 
-  if (!response) {
+  if (!succeeded) {
     throw lastError instanceof Error
       ? lastError
       : new Error("Gemini extraction failed across candidate models.");
@@ -144,7 +177,7 @@ async function runGeminiExtraction(
 
   const model = usedModel;
 
-  const text = response.text?.trim() || "{}";
+  const text = fullText.trim() || "{}";
   const cleaned = text
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")

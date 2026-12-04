@@ -172,32 +172,98 @@ export function KagojApp() {
           setUploadStatus(
             `Extracting page ${page.pageNumber} of ${page.totalPages} with Gemini Vision…`
           );
-          const pageFd = new FormData();
-          pageFd.append(
-            "file",
-            new File([page.blob], page.fileName, { type: page.mimeType })
-          );
-          pageFd.append("pageNumber", String(page.pageNumber));
-          pageFd.append("totalPages", String(page.totalPages));
-          pageFd.append("documentTypeHint", overrideHint || docTypeHint);
-          pageFd.append("languageHint", languageHint);
 
-          const pageRes = await fetch("/api/v1/extract/page", {
-            method: "POST",
-            body: pageFd,
-          });
-          const { data: pageData, error: pageErr } = await parseApiResponse<{
-            extraction?: ExtractionResult;
-            error?: string;
-          }>(pageRes);
-          if (pageErr || !pageData?.extraction) {
-            throw new Error(
-              `Page ${page.pageNumber}/${page.totalPages}: ${pageErr || "Extraction failed."}`
+          const extractSinglePage = async (): Promise<ExtractionResult> => {
+            const pageFd = new FormData();
+            pageFd.append(
+              "file",
+              new File([page.blob], page.fileName, { type: page.mimeType })
             );
+            pageFd.append("pageNumber", String(page.pageNumber));
+            pageFd.append("totalPages", String(page.totalPages));
+            pageFd.append("documentTypeHint", overrideHint || docTypeHint);
+            pageFd.append("languageHint", languageHint);
+
+            const pageRes = await fetch("/api/v1/extract/page", {
+              method: "POST",
+              body: pageFd,
+            });
+
+            const ct = pageRes.headers.get("content-type") || "";
+            if (!pageRes.ok || !ct.includes("ndjson") || !pageRes.body) {
+              const { data: pageData, error: pageErr } =
+                await parseApiResponse<{
+                  extraction?: ExtractionResult;
+                  error?: string;
+                }>(pageRes);
+              if (pageErr || !pageData?.extraction) {
+                throw new Error(pageErr || "Extraction failed.");
+              }
+              return pageData.extraction;
+            }
+
+            const reader = pageRes.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let finalExtraction: ExtractionResult | null = null;
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || "";
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                const evt = JSON.parse(trimmed) as {
+                  type?: string;
+                  chars?: number;
+                  extraction?: ExtractionResult;
+                  error?: string;
+                };
+                if (evt.type === "progress" && evt.chars) {
+                  setUploadStatus(
+                    `Extracting page ${page.pageNumber} of ${page.totalPages} (${evt.chars.toLocaleString()} chars)…`
+                  );
+                } else if (evt.type === "result" && evt.extraction) {
+                  finalExtraction = evt.extraction;
+                } else if (evt.type === "error") {
+                  throw new Error(evt.error || "Page extraction failed.");
+                }
+              }
+            }
+
+            if (!finalExtraction) {
+              throw new Error("Stream ended before extraction completed.");
+            }
+            return finalExtraction;
+          };
+
+          let pageExtraction: ExtractionResult;
+          try {
+            pageExtraction = await extractSinglePage();
+          } catch {
+            // One automatic retry on transient timeout/network hiccup
+            setUploadStatus(
+              `Retrying page ${page.pageNumber} of ${page.totalPages}…`
+            );
+            try {
+              pageExtraction = await extractSinglePage();
+            } catch (retryErr) {
+              throw new Error(
+                `Page ${page.pageNumber}/${page.totalPages}: ${
+                  retryErr instanceof Error
+                    ? retryErr.message
+                    : "Extraction failed."
+                }`
+              );
+            }
           }
+
           pageResults.push({
             pageNumber: page.pageNumber,
-            result: pageData.extraction,
+            result: pageExtraction,
           });
         }
 
