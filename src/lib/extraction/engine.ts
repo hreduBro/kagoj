@@ -21,7 +21,7 @@ export function getActiveExtractionProvider(): {
   configured: boolean;
 } {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
   if (apiKey && apiKey.length > 10) {
     return { provider: "gemini", model, configured: true };
   }
@@ -66,9 +66,13 @@ async function runGeminiExtraction(
   input: ExtractionInput
 ): Promise<ExtractionResult> {
   const start = Date.now();
-  const apiKey = process.env.GEMINI_API_KEY!.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-  const ai = new GoogleGenAI({ apiKey });
+  const configuredModel = process.env.GEMINI_MODEL?.trim();
+  const candidateModels = configuredModel
+    ? [configuredModel]
+    : ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3-flash-preview"];
+  // Instantiate with no explicit apiKey so @google/genai automatically uses
+  // GEMINI_API_KEY and GOOGLE_GEMINI_BASE_URL (supports both direct Gemini API and Netlify AI Gateway)
+  const ai = new GoogleGenAI({});
 
   const hintLines: string[] = [];
   if (input.documentTypeHint && input.documentTypeHint !== "auto") {
@@ -108,15 +112,35 @@ async function runGeminiExtraction(
         },
       ];
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: [{ role: "user", parts }],
-    config: {
-      systemInstruction: EXTRACTION_SYSTEM_PROMPT,
-      responseMimeType: "application/json",
-      temperature: 0.1,
-    },
-  });
+  let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+  let usedModel = candidateModels[0];
+  let lastError: unknown = null;
+
+  for (const candidate of candidateModels) {
+    try {
+      usedModel = candidate;
+      response = await ai.models.generateContent({
+        model: candidate,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: EXTRACTION_SYSTEM_PROMPT,
+          responseMimeType: "application/json",
+          temperature: 0.1,
+        },
+      });
+      break;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  if (!response) {
+    throw lastError instanceof Error
+      ? lastError
+      : new Error("Gemini extraction failed across candidate models.");
+  }
+
+  const model = usedModel;
 
   const text = response.text?.trim() || "{}";
   const cleaned = text
