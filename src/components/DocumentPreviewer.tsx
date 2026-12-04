@@ -27,6 +27,7 @@ import { sealJsonInBrowser } from "@/lib/security/client-crypto";
 
 interface DocumentPreviewerProps {
   document: DocumentRecord;
+  localPreviewUrl?: string;
   onUpdated: (doc: DocumentRecord) => void;
   onDeleted: (id: string) => void;
   vaultPassphrase?: string;
@@ -44,6 +45,7 @@ function escapeCsv(val: string): string {
 
 export function DocumentPreviewer({
   document: doc,
+  localPreviewUrl,
   onUpdated,
   onDeleted,
   vaultPassphrase,
@@ -71,7 +73,7 @@ export function DocumentPreviewer({
   };
 
   const isPdf = doc.mimeType === "application/pdf";
-  const fileUrl = `/api/v1/documents/${doc.id}/file`;
+  const fileUrl = localPreviewUrl || `/api/v1/documents/${doc.id}/file`;
 
   const handleFieldChange = (idx: number, value: string) => {
     if (!editable) return;

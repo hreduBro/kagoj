@@ -6,6 +6,7 @@ import {
   saveDocumentExtraction,
 } from "@/lib/db/store";
 import { authenticateRequest } from "@/lib/security/auth";
+import { deleteEncryptedFileFromBlobs } from "@/lib/security/netlify-blobs";
 import type { ExtractionResult } from "@/lib/types";
 
 export async function GET(
@@ -77,6 +78,7 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  await deleteEncryptedFileFromBlobs(id);
   const deleted = deleteDocumentRecord(id);
   if (!deleted) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });

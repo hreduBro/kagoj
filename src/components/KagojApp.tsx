@@ -93,6 +93,9 @@ export function KagojApp() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [activeDoc, setActiveDoc] = useState<DocumentRecord | null>(null);
+  const [localPreviewUrls, setLocalPreviewUrls] = useState<
+    Record<string, string>
+  >({});
 
   // Upload options
   const [docTypeHint, setDocTypeHint] = useState("auto");
@@ -160,6 +163,13 @@ export function KagojApp() {
         throw new Error(data.error || "Document extraction failed.");
       }
 
+      if (!zeroRetention) {
+        const objUrl = URL.createObjectURL(file);
+        setLocalPreviewUrls((prev) => ({
+          ...prev,
+          [data.document!.id]: objUrl,
+        }));
+      }
       setActiveDoc(data.document);
       refreshAll();
     } catch (err) {
@@ -601,6 +611,7 @@ export function KagojApp() {
               {activeDoc && (
                 <DocumentPreviewer
                   document={activeDoc}
+                  localPreviewUrl={localPreviewUrls[activeDoc.id]}
                   vaultPassphrase={vaultPassphrase}
                   onUpdated={(updated) => {
                     setActiveDoc(updated);
@@ -696,6 +707,7 @@ export function KagojApp() {
               {activeDoc && (
                 <DocumentPreviewer
                   document={activeDoc}
+                  localPreviewUrl={localPreviewUrls[activeDoc.id]}
                   vaultPassphrase={vaultPassphrase}
                   onUpdated={(updated) => {
                     setActiveDoc(updated);

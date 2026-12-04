@@ -72,10 +72,19 @@ function getMasterKey(): { key: Buffer; fingerprint: string } {
   const masterKeyFile = path.join(dataDir, ".master.key");
 
   const envKey = process.env.KAGOJ_MASTER_KEY?.trim();
+  const netlifySiteSeed =
+    process.env.SITE_ID || process.env.NETLIFY_SITE_ID || process.env.URL;
   let key: Buffer;
 
   if (envKey && envKey.length >= 16) {
     key = crypto.scryptSync(envKey, "kagoj-kek-salt-v1", 32);
+  } else if (IS_SERVERLESS && netlifySiteSeed) {
+    // Deterministic site-scoped KEK across serverless containers until KAGOJ_MASTER_KEY is set
+    key = crypto.scryptSync(
+      `${netlifySiteSeed}:kagoj-serverless-kek-v1`,
+      "kagoj-kek-salt-v1",
+      32
+    );
   } else if (fs.existsSync(masterKeyFile)) {
     const hex = fs.readFileSync(masterKeyFile, "utf8").trim();
     key = Buffer.from(hex, "hex");
@@ -213,6 +222,7 @@ export function decryptJson<T>(sealed: string): T {
 }
 
 export function writeEncryptedBlob(docId: string, plaintext: Buffer): {
+  ciphertext: Buffer;
   envelope: WrappedEnvelope;
   contentSha256: string;
   blobPath: string;
@@ -221,7 +231,7 @@ export function writeEncryptedBlob(docId: string, plaintext: Buffer): {
   const { ciphertext, envelope, contentSha256 } = encryptBuffer(plaintext);
   const blobPath = path.join(blobsDir, `${docId}.enc`);
   fs.writeFileSync(blobPath, ciphertext, { mode: 0o600 });
-  return { envelope, contentSha256, blobPath };
+  return { ciphertext, envelope, contentSha256, blobPath };
 }
 
 export function readEncryptedBlob(

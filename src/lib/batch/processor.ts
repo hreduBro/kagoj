@@ -17,6 +17,7 @@ import {
   sha256Hex,
   writeEncryptedBlob,
 } from "../security/vault";
+import { putEncryptedFileToBlobs } from "../security/netlify-blobs";
 import type { BatchRecord, DocumentRecord, EncryptionMetadata } from "../types";
 
 export interface IngestFileInput {
@@ -63,11 +64,13 @@ export async function ingestAndExtractSingle(
   const clientSideEncrypted = Boolean(input.clientSideEncrypted);
 
   let blobEnvelope = null;
+  let sealedCiphertext: Buffer | null = null;
   let contentSha256 = sha256Hex(input.buffer);
 
   if (!zeroRetention) {
     const sealed = writeEncryptedBlob(docId, input.buffer);
     blobEnvelope = sealed.envelope;
+    sealedCiphertext = sealed.ciphertext;
     contentSha256 = sealed.contentSha256;
   }
 
@@ -82,6 +85,15 @@ export async function ingestAndExtractSingle(
     piiRedacted,
     clientSideEncrypted,
   };
+
+  if (!zeroRetention && sealedCiphertext && blobEnvelope) {
+    await putEncryptedFileToBlobs(docId, sealedCiphertext, {
+      envelope: blobEnvelope,
+      mimeType: input.mimeType,
+      fileName: input.fileName,
+      encryption: encryptionMeta,
+    });
+  }
 
   createDocumentRecord({
     id: docId,
@@ -179,12 +191,35 @@ export function enqueueBatchJob(input: {
   const workItems = input.files.map((file) => {
     const docId = newId("doc");
     let blobEnvelope = null;
+    let sealedCiphertext: Buffer | null = null;
     let contentSha256 = sha256Hex(file.buffer);
 
     if (!input.zeroRetention) {
       const sealed = writeEncryptedBlob(docId, file.buffer);
       blobEnvelope = sealed.envelope;
+      sealedCiphertext = sealed.ciphertext;
       contentSha256 = sealed.contentSha256;
+    }
+
+    const encMeta: EncryptionMetadata = {
+      algorithm: "AES-256-GCM",
+      keyWrapping: "KEK-AES-256-GCM-ENVELOPE",
+      keyFingerprint: vault.keyFingerprint,
+      contentSha256,
+      encryptedAt: new Date().toISOString(),
+      zeroRetention: input.zeroRetention,
+      fileShredded: input.zeroRetention,
+      piiRedacted: input.piiRedacted,
+      clientSideEncrypted: false,
+    };
+
+    if (!input.zeroRetention && sealedCiphertext && blobEnvelope) {
+      void putEncryptedFileToBlobs(docId, sealedCiphertext, {
+        envelope: blobEnvelope,
+        mimeType: file.mimeType,
+        fileName: file.fileName,
+        encryption: encMeta,
+      });
     }
 
     createDocumentRecord({
@@ -195,17 +230,7 @@ export function enqueueBatchJob(input: {
       fileSize: file.buffer.length,
       status: "queued",
       blobEnvelope,
-      encryption: {
-        algorithm: "AES-256-GCM",
-        keyWrapping: "KEK-AES-256-GCM-ENVELOPE",
-        keyFingerprint: vault.keyFingerprint,
-        contentSha256,
-        encryptedAt: new Date().toISOString(),
-        zeroRetention: input.zeroRetention,
-        fileShredded: input.zeroRetention,
-        piiRedacted: input.piiRedacted,
-        clientSideEncrypted: false,
-      },
+      encryption: encMeta,
     });
 
     return {
