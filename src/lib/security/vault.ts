@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { ExtractionResult } from "../types";
 
@@ -14,24 +15,52 @@ export interface WrappedEnvelope {
   keyFingerprint: string;
 }
 
-const DATA_DIR = path.resolve(
-  /*turbopackIgnore: true*/ process.cwd(),
-  process.env.KAGOJ_DATA_DIR || ".kagoj-data"
+const IS_SERVERLESS = Boolean(
+  process.env.NETLIFY ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.VERCEL ||
+    process.cwd().startsWith("/var/task")
 );
-const BLOBS_DIR = path.join(DATA_DIR, "blobs");
-const MASTER_KEY_FILE = path.join(DATA_DIR, ".master.key");
 
+function resolveInitialDataDir(): string {
+  if (process.env.KAGOJ_DATA_DIR?.trim()) {
+    return path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      process.env.KAGOJ_DATA_DIR.trim()
+    );
+  }
+  if (IS_SERVERLESS) {
+    return path.join(os.tmpdir(), "kagoj-data");
+  }
+  return path.resolve(/*turbopackIgnore: true*/ process.cwd(), ".kagoj-data");
+}
+
+let activeDataDir: string | null = null;
 let cachedMasterKey: Buffer | null = null;
 let cachedFingerprint: string | null = null;
 
 export function ensureDataDirs(): { dataDir: string; blobsDir: string } {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  if (!activeDataDir) {
+    const preferred = resolveInitialDataDir();
+    try {
+      if (!fs.existsSync(preferred)) {
+        fs.mkdirSync(preferred, { recursive: true, mode: 0o700 });
+      }
+      activeDataDir = preferred;
+    } catch {
+      const fallback = path.join(os.tmpdir(), "kagoj-data");
+      if (!fs.existsSync(fallback)) {
+        fs.mkdirSync(fallback, { recursive: true, mode: 0o700 });
+      }
+      activeDataDir = fallback;
+    }
   }
-  if (!fs.existsSync(BLOBS_DIR)) {
-    fs.mkdirSync(BLOBS_DIR, { recursive: true, mode: 0o700 });
+
+  const blobsDir = path.join(activeDataDir, "blobs");
+  if (!fs.existsSync(blobsDir)) {
+    fs.mkdirSync(blobsDir, { recursive: true, mode: 0o700 });
   }
-  return { dataDir: DATA_DIR, blobsDir: BLOBS_DIR };
+  return { dataDir: activeDataDir, blobsDir };
 }
 
 function getMasterKey(): { key: Buffer; fingerprint: string } {
@@ -39,22 +68,23 @@ function getMasterKey(): { key: Buffer; fingerprint: string } {
     return { key: cachedMasterKey, fingerprint: cachedFingerprint };
   }
 
-  ensureDataDirs();
+  const { dataDir } = ensureDataDirs();
+  const masterKeyFile = path.join(dataDir, ".master.key");
 
   const envKey = process.env.KAGOJ_MASTER_KEY?.trim();
   let key: Buffer;
 
   if (envKey && envKey.length >= 16) {
     key = crypto.scryptSync(envKey, "kagoj-kek-salt-v1", 32);
-  } else if (fs.existsSync(MASTER_KEY_FILE)) {
-    const hex = fs.readFileSync(MASTER_KEY_FILE, "utf8").trim();
+  } else if (fs.existsSync(masterKeyFile)) {
+    const hex = fs.readFileSync(masterKeyFile, "utf8").trim();
     key = Buffer.from(hex, "hex");
     if (key.length !== 32) {
       key = crypto.scryptSync(hex, "kagoj-kek-salt-v1", 32);
     }
   } else {
     key = crypto.randomBytes(32);
-    fs.writeFileSync(MASTER_KEY_FILE, key.toString("hex"), {
+    fs.writeFileSync(masterKeyFile, key.toString("hex"), {
       encoding: "utf8",
       mode: 0o600,
     });
@@ -74,12 +104,13 @@ function getMasterKey(): { key: Buffer; fingerprint: string } {
 
 export function getVaultStatus() {
   const { fingerprint } = getMasterKey();
+  const { dataDir } = ensureDataDirs();
   return {
     algorithm: "AES-256-GCM" as const,
     keyWrapping: "KEK-AES-256-GCM-ENVELOPE" as const,
     keyFingerprint: fingerprint,
     keySource: process.env.KAGOJ_MASTER_KEY ? "environment" : "local_sealed_key",
-    dataDir: path.basename(DATA_DIR),
+    dataDir: path.basename(dataDir),
   };
 }
 
