@@ -24,6 +24,11 @@ import {
 } from "lucide-react";
 import type { DocumentRecord } from "@/lib/types";
 import { computeFileSha256 } from "@/lib/security/client-crypto";
+import {
+  CHUNK_THRESHOLD_BYTES,
+  parseApiResponse,
+  uploadFileInChunks,
+} from "@/lib/client-upload";
 import { KagojWordmark } from "./KagojLogo";
 import { DocumentPreviewer } from "./DocumentPreviewer";
 import { BatchCenter } from "./BatchCenter";
@@ -142,25 +147,54 @@ export function KagojApp() {
     try {
       setUploadStatus("Computing browser SHA-256 fingerprint...");
       const localHash = await computeFileSha256(file);
-      setUploadStatus(
-        `Encrypting (${localHash.slice(0, 10)}…) & extracting structured data...`
-      );
 
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("documentTypeHint", overrideHint || docTypeHint);
-      fd.append("languageHint", languageHint);
-      fd.append("zeroRetention", String(zeroRetention));
-      fd.append("piiRedacted", String(piiRedacted));
-      fd.append("clientSideEncrypted", String(Boolean(vaultPassphrase)));
+      let res: Response;
+      if (file.size > CHUNK_THRESHOLD_BYTES) {
+        const uploaded = await uploadFileInChunks(file, (part, total) => {
+          setUploadStatus(
+            `Uploading large file in chunks (${part}/${total})…`
+          );
+        });
+        setUploadStatus(
+          `Encrypting (${localHash.slice(0, 10)}…) & extracting all pages...`
+        );
+        res = await fetch("/api/v1/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uploadId: uploaded.uploadId,
+            totalChunks: uploaded.totalChunks,
+            fileName: uploaded.fileName,
+            mimeType: uploaded.mimeType,
+            documentTypeHint: overrideHint || docTypeHint,
+            languageHint,
+            zeroRetention,
+            piiRedacted,
+            clientSideEncrypted: Boolean(vaultPassphrase),
+          }),
+        });
+      } else {
+        setUploadStatus(
+          `Encrypting (${localHash.slice(0, 10)}…) & extracting structured data...`
+        );
 
-      const res = await fetch("/api/v1/extract", { method: "POST", body: fd });
-      const data = (await res.json()) as {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("documentTypeHint", overrideHint || docTypeHint);
+        fd.append("languageHint", languageHint);
+        fd.append("zeroRetention", String(zeroRetention));
+        fd.append("piiRedacted", String(piiRedacted));
+        fd.append("clientSideEncrypted", String(Boolean(vaultPassphrase)));
+
+        res = await fetch("/api/v1/extract", { method: "POST", body: fd });
+      }
+
+      const { data, error } = await parseApiResponse<{
         document?: DocumentRecord;
         error?: string;
-      };
-      if (!res.ok || !data.document) {
-        throw new Error(data.error || "Document extraction failed.");
+      }>(res);
+      if (error || !data?.document) {
+        throw new Error(error || "Document extraction failed.");
       }
 
       if (!zeroRetention) {

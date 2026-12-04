@@ -4,6 +4,7 @@ import {
   validateUploadFile,
 } from "@/lib/batch/processor";
 import { authenticateRequest } from "@/lib/security/auth";
+import { reassembleUploadChunks } from "@/lib/security/netlify-blobs";
 
 export async function POST(request: NextRequest) {
   const auth = authenticateRequest(request);
@@ -44,22 +45,32 @@ export async function POST(request: NextRequest) {
         fileName?: string;
         mimeType?: string;
         base64Data?: string;
+        uploadId?: string;
+        totalChunks?: number;
         documentTypeHint?: string;
         languageHint?: string;
         zeroRetention?: boolean;
         piiRedacted?: boolean;
         clientSideEncrypted?: boolean;
       };
-      if (!body.base64Data) {
+      if (body.uploadId && body.totalChunks) {
+        buffer = await reassembleUploadChunks(
+          body.uploadId,
+          Number(body.totalChunks)
+        );
+        fileName = body.fileName || "uploaded-document.pdf";
+        mimeType = body.mimeType || "application/octet-stream";
+      } else if (body.base64Data) {
+        const cleanedBase64 = body.base64Data.replace(/^data:[^;]+;base64,/, "");
+        fileName = body.fileName || "api-document.png";
+        mimeType = body.mimeType || "image/png";
+        buffer = Buffer.from(cleanedBase64, "base64");
+      } else {
         return NextResponse.json(
-          { error: 'Missing "base64Data" in JSON payload.' },
+          { error: 'Missing "base64Data" or "uploadId" in JSON payload.' },
           { status: 400 }
         );
       }
-      const cleanedBase64 = body.base64Data.replace(/^data:[^;]+;base64,/, "");
-      fileName = body.fileName || "api-document.png";
-      mimeType = body.mimeType || "image/png";
-      buffer = Buffer.from(cleanedBase64, "base64");
       documentTypeHint = body.documentTypeHint || null;
       languageHint = body.languageHint || null;
       zeroRetention = Boolean(body.zeroRetention);

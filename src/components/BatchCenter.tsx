@@ -18,6 +18,12 @@ import {
   XCircle,
 } from "lucide-react";
 import type { BatchRecord, DocumentRecord } from "@/lib/types";
+import {
+  CHUNK_THRESHOLD_BYTES,
+  parseApiResponse,
+  uploadFileInChunks,
+  type UploadedChunkRef,
+} from "@/lib/client-upload";
 
 interface BatchCenterProps {
   onOpenDocument: (doc: DocumentRecord) => void;
@@ -106,17 +112,43 @@ export function BatchCenter({
     setSubmitting(true);
     setError(null);
     try {
-      const fd = new FormData();
-      queuedFiles.forEach((f) => fd.append("files", f));
-      if (batchName.trim()) fd.append("name", batchName.trim());
-      fd.append("zeroRetention", String(zeroRetention));
-      fd.append("piiRedacted", String(piiRedacted));
-      if (webhookUrl.trim()) fd.append("webhookUrl", webhookUrl.trim());
+      const totalBytes = queuedFiles.reduce((sum, f) => sum + f.size, 0);
+      let res: Response;
 
-      const res = await fetch("/api/v1/batches", { method: "POST", body: fd });
-      const data = (await res.json()) as { batch?: BatchRecord; error?: string };
-      if (!res.ok || !data.batch) {
-        throw new Error(data.error || "Batch submission failed");
+      if (totalBytes > CHUNK_THRESHOLD_BYTES) {
+        const uploads: UploadedChunkRef[] = [];
+        for (const f of queuedFiles) {
+          const ref = await uploadFileInChunks(f);
+          uploads.push(ref);
+        }
+        res = await fetch("/api/v1/batches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: batchName.trim() || undefined,
+            zeroRetention,
+            piiRedacted,
+            webhookUrl: webhookUrl.trim() || undefined,
+            uploads,
+          }),
+        });
+      } else {
+        const fd = new FormData();
+        queuedFiles.forEach((f) => fd.append("files", f));
+        if (batchName.trim()) fd.append("name", batchName.trim());
+        fd.append("zeroRetention", String(zeroRetention));
+        fd.append("piiRedacted", String(piiRedacted));
+        if (webhookUrl.trim()) fd.append("webhookUrl", webhookUrl.trim());
+
+        res = await fetch("/api/v1/batches", { method: "POST", body: fd });
+      }
+
+      const { data, error: apiError } = await parseApiResponse<{
+        batch?: BatchRecord;
+        error?: string;
+      }>(res);
+      if (apiError || !data?.batch) {
+        throw new Error(apiError || "Batch submission failed");
       }
       setQueuedFiles([]);
       setBatchName("");

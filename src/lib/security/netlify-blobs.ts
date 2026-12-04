@@ -1,6 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { getStore } from "@netlify/blobs";
 import type { EncryptionMetadata } from "../types";
-import type { WrappedEnvelope } from "./vault";
+import { ensureDataDirs, type WrappedEnvelope } from "./vault";
 
 const STORE_NAME = "kagoj-vault";
 
@@ -77,4 +79,82 @@ export async function deleteEncryptedFileFromBlobs(
   } catch {
     // ignore cleanup errors
   }
+}
+
+function getLocalChunksDir(uploadId: string): string {
+  const { dataDir } = ensureDataDirs();
+  const safeId = uploadId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const dir = path.join(dataDir, "chunks", safeId);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  }
+  return dir;
+}
+
+export async function putUploadChunk(
+  uploadId: string,
+  chunkIndex: number,
+  data: Buffer
+): Promise<void> {
+  const safeId = uploadId.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (isNetlifyBlobsAvailable()) {
+    const store = getStore({ name: STORE_NAME, consistency: "strong" });
+    await store.set(
+      `uploads/${safeId}/chunk-${chunkIndex}`,
+      new Uint8Array(data).buffer
+    );
+    return;
+  }
+  const dir = getLocalChunksDir(safeId);
+  fs.writeFileSync(path.join(dir, `chunk-${chunkIndex}.bin`), data, {
+    mode: 0o600,
+  });
+}
+
+export async function reassembleUploadChunks(
+  uploadId: string,
+  totalChunks: number
+): Promise<Buffer> {
+  const safeId = uploadId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const buffers: Buffer[] = [];
+
+  if (isNetlifyBlobsAvailable()) {
+    const store = getStore({ name: STORE_NAME, consistency: "strong" });
+    for (let i = 0; i < totalChunks; i++) {
+      const arrayBuf = await store.get(`uploads/${safeId}/chunk-${i}`, {
+        type: "arrayBuffer",
+        consistency: "strong",
+      });
+      if (!arrayBuf) {
+        throw new Error(
+          `Missing upload chunk ${i + 1} of ${totalChunks}. Please retry the upload.`
+        );
+      }
+      buffers.push(Buffer.from(arrayBuf));
+    }
+    // Best-effort cleanup of temporary chunks
+    await Promise.all(
+      Array.from({ length: totalChunks }, (_, i) =>
+        store.delete(`uploads/${safeId}/chunk-${i}`).catch(() => {})
+      )
+    );
+    return Buffer.concat(buffers);
+  }
+
+  const dir = getLocalChunksDir(safeId);
+  for (let i = 0; i < totalChunks; i++) {
+    const chunkPath = path.join(dir, `chunk-${i}.bin`);
+    if (!fs.existsSync(chunkPath)) {
+      throw new Error(
+        `Missing upload chunk ${i + 1} of ${totalChunks}. Please retry the upload.`
+      );
+    }
+    buffers.push(fs.readFileSync(chunkPath));
+  }
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // ignore cleanup errors
+  }
+  return Buffer.concat(buffers);
 }

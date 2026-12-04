@@ -21,7 +21,7 @@ export function getActiveExtractionProvider(): {
   configured: boolean;
 } {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   if (apiKey && apiKey.length > 10) {
     return { provider: "gemini", model, configured: true };
   }
@@ -58,7 +58,8 @@ Return ONLY valid JSON matching this exact TypeScript structure (no markdown fen
 
 Rules:
 - For Doctor Prescriptions: extract Doctor Name, Clinic/Hospital, BMDC/Reg No, Patient Name (pii:true), Age/Sex, Date, Vitals/Diagnosis, Advice, Follow-up in fields; extract every Medication as a lineItem with columns ["Medicine", "Dosage", "Schedule", "Duration"].
-- For Halkhata / Ledgers: extract Business Name, Ledger Year/Book No, Page No, Total Amount, Total Paid (জমা), Total Due (বাকি) in fields; extract each customer row as a lineItem with columns ["Date", "Customer & Particulars", "Total", "Paid (জমা)", "Due (বাকি)"].
+- For Halkhata / Ledgers / Stock Registers: extract Business/Register Name, Book/Page No, Totals in fields; extract every row across ALL pages as a lineItem.
+- For Multi-Page PDFs: read and extract EVERY page completely (do not stop after Page 1). Include a "Page" column in lineItemsHeader/lineItems when rows span multiple pages, and separate pages with "--- Page N ---" in rawTranscript.
 - Preserve exact original script (Bangla, Hindi, Arabic, etc.) alongside helpful English transliteration/translation where useful.
 - Mark personal identifiers (patient name, phone, email, NID, address) with "pii": true.`;
 
@@ -69,7 +70,7 @@ async function runGeminiExtraction(
   const configuredModel = process.env.GEMINI_MODEL?.trim();
   const candidateModels = configuredModel
     ? [configuredModel]
-    : ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3-flash-preview"];
+    : ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3-flash-preview"];
   // Instantiate with no explicit apiKey so @google/genai automatically uses
   // GEMINI_API_KEY and GOOGLE_GEMINI_BASE_URL (supports both direct Gemini API and Netlify AI Gateway)
   const ai = new GoogleGenAI({});
@@ -126,6 +127,7 @@ async function runGeminiExtraction(
           systemInstruction: EXTRACTION_SYSTEM_PROMPT,
           responseMimeType: "application/json",
           temperature: 0.1,
+          maxOutputTokens: 32768,
         },
       });
       break;
