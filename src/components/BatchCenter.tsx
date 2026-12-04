@@ -24,6 +24,10 @@ import {
   uploadFileInChunks,
   type UploadedChunkRef,
 } from "@/lib/client-upload";
+import {
+  compressImageForExtraction,
+  renderPdfToPageImages,
+} from "@/lib/client-media";
 
 interface BatchCenterProps {
   onOpenDocument: (doc: DocumentRecord) => void;
@@ -112,12 +116,30 @@ export function BatchCenter({
     setSubmitting(true);
     setError(null);
     try {
-      const totalBytes = queuedFiles.reduce((sum, f) => sum + f.size, 0);
+      // Split PDFs into compact per-page JPEGs and compress huge images so
+      // every batch item fits well inside free-tier AI token & size limits.
+      const preparedFiles: File[] = [];
+      for (const f of queuedFiles) {
+        const isPdf =
+          f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+        if (isPdf) {
+          const pages = await renderPdfToPageImages(f);
+          for (const p of pages) {
+            preparedFiles.push(
+              new File([p.blob], p.fileName, { type: p.mimeType })
+            );
+          }
+        } else {
+          preparedFiles.push(await compressImageForExtraction(f));
+        }
+      }
+
+      const totalBytes = preparedFiles.reduce((sum, f) => sum + f.size, 0);
       let res: Response;
 
       if (totalBytes > CHUNK_THRESHOLD_BYTES) {
         const uploads: UploadedChunkRef[] = [];
-        for (const f of queuedFiles) {
+        for (const f of preparedFiles) {
           const ref = await uploadFileInChunks(f);
           uploads.push(ref);
         }
@@ -134,7 +156,7 @@ export function BatchCenter({
         });
       } else {
         const fd = new FormData();
-        queuedFiles.forEach((f) => fd.append("files", f));
+        preparedFiles.forEach((f) => fd.append("files", f));
         if (batchName.trim()) fd.append("name", batchName.trim());
         fd.append("zeroRetention", String(zeroRetention));
         fd.append("piiRedacted", String(piiRedacted));

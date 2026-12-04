@@ -22,13 +22,18 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { DocumentRecord } from "@/lib/types";
+import type { DocumentRecord, ExtractionResult } from "@/lib/types";
 import { computeFileSha256 } from "@/lib/security/client-crypto";
 import {
   CHUNK_THRESHOLD_BYTES,
   parseApiResponse,
   uploadFileInChunks,
 } from "@/lib/client-upload";
+import {
+  compressImageForExtraction,
+  mergePageExtractions,
+  renderPdfToPageImages,
+} from "@/lib/client-media";
 import { KagojWordmark } from "./KagojLogo";
 import { DocumentPreviewer } from "./DocumentPreviewer";
 import { BatchCenter } from "./BatchCenter";
@@ -147,16 +152,121 @@ export function KagojApp() {
     try {
       setUploadStatus("Computing browser SHA-256 fingerprint...");
       const localHash = await computeFileSha256(file);
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf");
+
+      if (isPdf) {
+        // Render every PDF page locally into compact JPEGs (~200-400 KB/page)
+        // and extract page-by-page so free-tier AI token/size limits are never exceeded.
+        const pages = await renderPdfToPageImages(file, (p, total) => {
+          setUploadStatus(`Rendering PDF page ${p} of ${total} locally…`);
+        });
+
+        const pageResults: Array<{
+          pageNumber: number;
+          result: ExtractionResult;
+        }> = [];
+
+        for (const page of pages) {
+          setUploadStatus(
+            `Extracting page ${page.pageNumber} of ${page.totalPages} with Gemini Vision…`
+          );
+          const pageFd = new FormData();
+          pageFd.append(
+            "file",
+            new File([page.blob], page.fileName, { type: page.mimeType })
+          );
+          pageFd.append("pageNumber", String(page.pageNumber));
+          pageFd.append("totalPages", String(page.totalPages));
+          pageFd.append("documentTypeHint", overrideHint || docTypeHint);
+          pageFd.append("languageHint", languageHint);
+
+          const pageRes = await fetch("/api/v1/extract/page", {
+            method: "POST",
+            body: pageFd,
+          });
+          const { data: pageData, error: pageErr } = await parseApiResponse<{
+            extraction?: ExtractionResult;
+            error?: string;
+          }>(pageRes);
+          if (pageErr || !pageData?.extraction) {
+            throw new Error(
+              `Page ${page.pageNumber}/${page.totalPages}: ${pageErr || "Extraction failed."}`
+            );
+          }
+          pageResults.push({
+            pageNumber: page.pageNumber,
+            result: pageData.extraction,
+          });
+        }
+
+        const mergedExtraction = mergePageExtractions(pageResults, file.name);
+
+        let uploadId: string | undefined;
+        let totalChunks: number | undefined;
+        if (!zeroRetention) {
+          const uploaded = await uploadFileInChunks(file, (part, total) => {
+            setUploadStatus(
+              `Archiving encrypted PDF in vault (${part}/${total})…`
+            );
+          });
+          uploadId = uploaded.uploadId;
+          totalChunks = uploaded.totalChunks;
+        }
+
+        setUploadStatus(
+          `Sealing ${pages.length}-page extraction (${localHash.slice(0, 10)}…)…`
+        );
+        const finRes = await fetch("/api/v1/extract/finalize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            mimeType: "application/pdf",
+            fileSize: file.size,
+            contentSha256: localHash,
+            uploadId,
+            totalChunks,
+            zeroRetention,
+            piiRedacted,
+            clientSideEncrypted: Boolean(vaultPassphrase),
+            extraction: mergedExtraction,
+          }),
+        });
+
+        const { data: finData, error: finErr } = await parseApiResponse<{
+          document?: DocumentRecord;
+          error?: string;
+        }>(finRes);
+        if (finErr || !finData?.document) {
+          throw new Error(finErr || "Failed to finalize PDF extraction.");
+        }
+
+        if (!zeroRetention) {
+          const objUrl = URL.createObjectURL(file);
+          setLocalPreviewUrls((prev) => ({
+            ...prev,
+            [finData.document!.id]: objUrl,
+          }));
+        }
+        setActiveDoc(finData.document);
+        refreshAll();
+        return;
+      }
+
+      // Compress large raster images so high-res phone photos never exceed AI token/size limits
+      const uploadTarget = await compressImageForExtraction(file);
 
       let res: Response;
-      if (file.size > CHUNK_THRESHOLD_BYTES) {
-        const uploaded = await uploadFileInChunks(file, (part, total) => {
+      if (uploadTarget.size > CHUNK_THRESHOLD_BYTES) {
+        const uploaded = await uploadFileInChunks(uploadTarget, (part, total) => {
           setUploadStatus(
             `Uploading large file in chunks (${part}/${total})…`
           );
         });
         setUploadStatus(
-          `Encrypting (${localHash.slice(0, 10)}…) & extracting all pages...`
+          `Encrypting (${localHash.slice(0, 10)}…) & extracting structured data...`
         );
         res = await fetch("/api/v1/extract", {
           method: "POST",
@@ -164,8 +274,8 @@ export function KagojApp() {
           body: JSON.stringify({
             uploadId: uploaded.uploadId,
             totalChunks: uploaded.totalChunks,
-            fileName: uploaded.fileName,
-            mimeType: uploaded.mimeType,
+            fileName: file.name,
+            mimeType: uploadTarget.type || file.type,
             documentTypeHint: overrideHint || docTypeHint,
             languageHint,
             zeroRetention,
@@ -179,7 +289,7 @@ export function KagojApp() {
         );
 
         const fd = new FormData();
-        fd.append("file", file);
+        fd.append("file", uploadTarget, file.name);
         fd.append("documentTypeHint", overrideHint || docTypeHint);
         fd.append("languageHint", languageHint);
         fd.append("zeroRetention", String(zeroRetention));
